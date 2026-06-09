@@ -1,0 +1,1751 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GiGood - Dual-Sided Micro-Job Platform Simulator</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            orange: '#ea580c',
+                            orangeHover: '#c2410c',
+                            orangeLight: '#ffedd5',
+                            teal: '#0f766e',
+                            tealHover: '#115e59',
+                            tealLight: '#f0fdfa',
+                            stoneDark: '#1c1917',
+                            stoneLight: '#fafaf9',
+                            stoneBorder: '#e7e5e4'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        poppins: ['Poppins', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f5f5f4;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c7c7c7;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a3a3a3;
+        }
+        /* Radar Match-making Pulse */
+        @keyframes custom-ping {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(2.4); opacity: 0; }
+        }
+        .ping-effect {
+            animation: custom-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+        }
+        /* Custom Transitions */
+        .tab-transition {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body class="text-brand-stoneDark min-h-screen flex flex-col">
+
+<!-- Header Navigation Bar -->
+<header class="sticky top-0 z-40 bg-white border-b border-brand-stoneBorder shadow-sm px-4 lg:px-8 py-3">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+        
+        <!-- Brand Logo -->
+        <div class="flex items-center space-x-3">
+            <span class="text-brand-orange text-3xl font-extrabold tracking-tight font-poppins">GiGood</span>
+            <span id="role-badge" class="bg-brand-orangeLight text-brand-orange text-xs font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
+                Người Thuê (Seeker)
+            </span>
+        </div>
+
+        <!-- ROLE SWITCHER TOGGLE (The Core Simulator Driver) -->
+        <div class="bg-gray-100 p-1 rounded-xl flex items-center border border-gray-200">
+            <button id="toggle-seeker" onclick="switchUserRole('seeker')" class="px-4 py-2 rounded-lg text-xs font-extrabold transition-all duration-300 flex items-center space-x-2 bg-white text-brand-orange shadow-sm">
+                <i class="fa-solid fa-user-tie"></i>
+                <span>Người Thuê (Seeker)</span>
+            </button>
+            <button id="toggle-tasker" onclick="switchUserRole('tasker')" class="px-4 py-2 rounded-lg text-xs font-extrabold transition-all duration-300 flex items-center space-x-2 text-gray-500 hover:text-gray-800">
+                <i class="fa-solid fa-screwdriver-wrench"></i>
+                <span>Người Nhận (Tasker)</span>
+            </button>
+        </div>
+
+        <!-- Right Side Wallet Stats -->
+        <div class="flex items-center space-x-4">
+            <!-- Dynamic Escrow Display (changes based on active role view) -->
+            <div id="escrow-card-container" class="flex items-center space-x-2 bg-brand-tealLight border border-teal-200 px-3 py-1.5 rounded-xl">
+                <i class="fa-solid fa-shield-halved text-brand-teal text-lg"></i>
+                <div class="text-left text-xs">
+                    <p class="text-gray-500 font-medium leading-none mb-1">Ký quỹ an toàn</p>
+                    <p id="global-escrow-balance" class="text-brand-teal font-bold leading-none">150,000 VND</p>
+                </div>
+            </div>
+
+            <!-- User Balance display -->
+            <div id="wallet-card-container" class="flex items-center space-x-2 bg-gray-50 border border-gray-200 px-3 py-1.5 rounded-xl">
+                <i class="fa-solid fa-wallet text-gray-500 text-lg"></i>
+                <div class="text-left text-xs">
+                    <p id="wallet-title" class="text-gray-500 font-medium leading-none mb-1">Ví của Vy</p>
+                    <p id="global-wallet-balance" class="text-gray-800 font-bold leading-none">1,420,000 VND</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+
+<!-- Main Application Container -->
+<main class="flex-grow max-w-7xl w-full mx-auto p-4 lg:p-6">
+
+    <!-- ==================== ROLE 1: SEEKER WORKSPACE ==================== -->
+    <div id="seeker-workspace" class="grid grid-cols-1 lg:grid-cols-12 gap-6 tab-transition">
+        
+        <!-- Sidebar Navigation Buttons for Seeker -->
+        <div class="lg:col-span-3 flex flex-row lg:flex-col overflow-x-auto lg:overflow-visible space-x-2 lg:space-x-0 lg:space-y-2 bg-white lg:bg-transparent p-2 lg:p-0 rounded-2xl border border-brand-stoneBorder lg:border-none">
+            <button id="seeker-tab-create" onclick="setSeekerSubTab('create')" class="flex-shrink-0 flex items-center space-x-3 w-auto lg:w-full px-4 py-3.5 rounded-xl font-bold text-sm transition-all bg-brand-orange text-white shadow-md">
+                <i class="fa-solid fa-plus-circle text-lg"></i>
+                <span>Đăng việc vặt mới</span>
+            </button>
+            <button id="seeker-tab-jobs" onclick="setSeekerSubTab('jobs')" class="flex-shrink-0 flex items-center space-x-3 w-auto lg:w-full px-4 py-3.5 rounded-xl font-bold text-sm transition-all text-gray-600 hover:bg-white hover:text-brand-orange border border-transparent hover:border-brand-stoneBorder">
+                <i class="fa-solid fa-briefcase text-lg"></i>
+                <span class="flex-grow text-left">Việc của tôi</span>
+                <span id="seeker-jobs-badge" class="bg-brand-orangeLight text-brand-orange text-xs px-2 py-0.5 rounded-full">2</span>
+            </button>
+            <button id="seeker-tab-chat" onclick="setSeekerSubTab('chat')" class="flex-shrink-0 flex items-center space-x-3 w-auto lg:w-full px-4 py-3.5 rounded-xl font-bold text-sm transition-all text-gray-600 hover:bg-white hover:text-brand-orange border border-transparent hover:border-brand-stoneBorder relative">
+                <i class="fa-solid fa-comment-dots text-lg"></i>
+                <span class="flex-grow text-left">Trò chuyện (Khách)</span>
+                <span id="seeker-chat-dot" class="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full hidden"></span>
+            </button>
+            <button id="seeker-tab-history" onclick="setSeekerSubTab('history')" class="flex-shrink-0 flex items-center space-x-3 w-auto lg:w-full px-4 py-3.5 rounded-xl font-bold text-sm transition-all text-gray-600 hover:bg-white hover:text-brand-orange border border-transparent hover:border-brand-stoneBorder">
+                <i class="fa-solid fa-clock-rotate-left text-lg"></i>
+                <span>Lịch sử giải ngân</span>
+            </button>
+        </div>
+
+        <!-- Dynamic Content Panel for Seeker -->
+        <div class="lg:col-span-9 space-y-6">
+            
+            <!-- SUB-TAB: SEEKER POST A JOB -->
+            <div id="seeker-sub-create" class="space-y-6">
+                <div class="bg-white rounded-2xl border border-brand-stoneBorder shadow-sm overflow-hidden">
+                    <div class="bg-gradient-to-r from-brand-orange to-red-500 p-6 text-white">
+                        <h1 class="text-2xl font-bold font-poppins">Bạn cần người hỗ trợ việc gì?</h1>
+                        <p class="text-xs opacity-90 mt-1">Đăng việc vặt nhanh chóng, hệ thống định vị tìm thợ uy tín xung quanh bạn trong 15 phút.</p>
+                    </div>
+                    
+                    <form id="job-post-form" onsubmit="handlePostJob(event)" class="p-6 space-y-6">
+                        <!-- Quick Template Grid -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Gợi ý việc vặt phổ biến:</label>
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                <button type="button" onclick="applyTemplate('Thông bồn rửa bát rò nước', 120000, 'repair', '120 Nguyễn Huệ, Quận 1')" class="flex flex-col items-center justify-center p-4 rounded-xl border border-brand-stoneBorder hover:border-brand-orange hover:bg-brand-orangeLight/20 transition-all text-center">
+                                    <span class="text-brand-orange text-2xl mb-1.5"><i class="fa-solid fa-faucet-drip"></i></span>
+                                    <span class="text-xs font-bold">Điện Nước</span>
+                                </button>
+                                <button type="button" onclick="applyTemplate('Dọn phòng trọ 18m2 gấp', 80000, 'cleaning', '230 Lê Lợi, Quận 1')" class="flex flex-col items-center justify-center p-4 rounded-xl border border-brand-stoneBorder hover:border-brand-orange hover:bg-brand-orangeLight/20 transition-all text-center">
+                                    <span class="text-brand-orange text-2xl mb-1.5"><i class="fa-solid fa-broom"></i></span>
+                                    <span class="text-xs font-bold">Dọn Dẹp Nhà</span>
+                                </button>
+                                <button type="button" onclick="applyTemplate('Giao thùng hàng 5kg ca tối', 45000, 'delivery', '88 Pasteur, Quận 1')" class="flex flex-col items-center justify-center p-4 rounded-xl border border-brand-stoneBorder hover:border-brand-orange hover:bg-brand-orangeLight/20 transition-all text-center">
+                                    <span class="text-brand-orange text-2xl mb-1.5"><i class="fa-solid fa-motorcycle"></i></span>
+                                    <span class="text-xs font-bold">Giao Hàng Gấp</span>
+                                </button>
+                                <button type="button" onclick="applyTemplate('Nhờ khênh tủ gỗ lên lầu 2', 90000, 'helper', '140 Mạc Đĩnh Chi, Quận 1')" class="flex flex-col items-center justify-center p-4 rounded-xl border border-brand-stoneBorder hover:border-brand-orange hover:bg-brand-orangeLight/20 transition-all text-center">
+                                    <span class="text-brand-orange text-2xl mb-1.5"><i class="fa-solid fa-handshake-angle"></i></span>
+                                    <span class="text-xs font-bold">Bê Vác/Phụ Việc</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Title and Group -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="space-y-1.5">
+                                <label class="block text-xs font-bold text-gray-700">Tên công việc <span class="text-red-500">*</span></label>
+                                <input type="text" id="job-title" required placeholder="Ví dụ: Tìm thợ thông đường ống nước bồn rửa" class="w-full px-4 py-3 rounded-xl border border-brand-stoneBorder focus:outline-none focus:ring-2 focus:ring-brand-orange/40 text-sm">
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="block text-xs font-bold text-gray-700">Nhóm công việc</label>
+                                <select id="job-category" class="w-full px-4 py-3 rounded-xl border border-brand-stoneBorder focus:outline-none focus:ring-2 focus:ring-brand-orange/40 text-sm bg-white">
+                                    <option value="repair">Sửa chữa vặt</option>
+                                    <option value="cleaning">Dọn dẹp nhà cửa</option>
+                                    <option value="delivery">Vận chuyển/Giao hàng</option>
+                                    <option value="helper">Hỗ trợ/Nhờ việc vặt</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label class="block text-xs font-bold text-gray-700">Mô tả công việc chi tiết <span class="text-red-500">*</span></label>
+                            <textarea id="job-desc" rows="3" required placeholder="Ghi rõ yêu cầu để Tasker chuẩn bị dụng cụ phù hợp..." class="w-full px-4 py-3 rounded-xl border border-brand-stoneBorder focus:outline-none focus:ring-2 focus:ring-brand-orange/40 text-sm"></textarea>
+                        </div>
+
+                        <!-- Budget and Location -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="space-y-1.5">
+                                <div class="flex justify-between items-center">
+                                    <label class="block text-xs font-bold text-gray-700">Mức thù lao đề xuất (VND) <span class="text-red-500">*</span></label>
+                                    <button type="button" onclick="addBoostFee()" class="text-xs text-brand-orange font-bold hover:underline">+ Đẩy tin khẩn (+15k)</button>
+                                </div>
+                                <div class="relative">
+                                    <input type="number" id="job-budget" required min="10000" step="5000" placeholder="100,000" class="w-full pl-12 pr-4 py-3 rounded-xl border border-brand-stoneBorder focus:outline-none focus:ring-2 focus:ring-brand-orange/40 text-sm font-bold">
+                                    <div class="absolute left-4 top-3 text-gray-400 font-bold text-sm">đ</div>
+                                </div>
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="block text-xs font-bold text-gray-700">Địa chỉ thực tế công việc <span class="text-red-500">*</span></label>
+                                <div class="relative">
+                                    <input type="text" id="job-location" required value="120 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP.HCM" class="w-full pl-10 pr-4 py-3 rounded-xl border border-brand-stoneBorder focus:outline-none focus:ring-2 focus:ring-brand-orange/40 text-sm">
+                                    <div class="absolute left-3.5 top-3.5 text-brand-orange text-xs"><i class="fa-solid fa-location-dot"></i></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Form action -->
+                        <div class="pt-4 border-t border-brand-stoneBorder flex items-center justify-between">
+                            <div class="flex items-center space-x-2 text-xs text-brand-teal font-medium">
+                                <i class="fa-solid fa-shield-halved text-sm"></i>
+                                <span>Tiền công được giữ an toàn trên GiGood 100%</span>
+                            </div>
+                            <button type="submit" class="bg-brand-orange hover:bg-brand-orangeHover text-white font-bold px-6 py-3 rounded-xl text-sm transition-all shadow-md flex items-center space-x-2">
+                                <i class="fa-solid fa-paper-plane"></i>
+                                <span>Ký quỹ & Đăng tuyển</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- SUB-TAB: SEEKER MANAGE ACTIVE JOBS -->
+            <div id="seeker-sub-jobs" class="hidden space-y-6">
+                <!-- Seeker Matching Simulation Panel -->
+                <div id="seeker-matching-panel" class="hidden bg-white rounded-2xl border-2 border-brand-orange/50 p-6 shadow-md relative overflow-hidden">
+                    <div class="absolute -right-10 -bottom-10 w-40 h-40 rounded-full bg-brand-orangeLight/30 flex items-center justify-center">
+                        <div class="w-24 h-24 rounded-full bg-brand-orangeLight/40"></div>
+                    </div>
+
+                    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative z-10">
+                        <div class="flex items-center space-x-4">
+                            <div class="relative flex-shrink-0">
+                                <span class="absolute inline-flex h-full w-full rounded-full bg-brand-orange opacity-75 ping-effect"></span>
+                                <div class="relative bg-brand-orange text-white w-12 h-12 rounded-full flex items-center justify-center text-xl shadow-md">
+                                    <i class="fa-solid fa-satellite-dish"></i>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex items-center space-x-2">
+                                    <span class="bg-brand-orange text-white font-bold text-[9px] px-2 py-0.5 rounded uppercase">Đang quét thợ</span>
+                                    <span class="text-xs text-gray-500 font-semibold" id="seeker-searching-timer">Quét: 00:05</span>
+                                </div>
+                                <h3 id="seeker-matching-job-title" class="font-extrabold text-gray-800 text-sm mt-1">Sửa chữa vặt bồn rửa...</h3>
+                                <p class="text-[11px] text-gray-500 mt-0.5"><i class="fa-solid fa-compass text-brand-orange mr-1"></i> Định vị: Bán kính 1.2km xung quanh Quận 1</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-2 w-full md:w-auto">
+                            <button onclick="cancelMatchingSession()" class="flex-1 md:flex-none px-4 py-2 border border-gray-300 text-gray-600 rounded-lg text-xs font-bold bg-white hover:bg-gray-50">Huỷ tìm</button>
+                            <button onclick="triggerSimulatedTaskerMatch()" class="flex-1 md:flex-none px-4 py-2 bg-brand-teal text-white rounded-lg text-xs font-bold hover:bg-brand-tealHover shadow-sm">Mô phỏng thợ nhận nhanh</button>
+                        </div>
+                    </div>
+
+                    <!-- Matched Tasker Block -->
+                    <div id="matched-tasker-view" class="hidden mt-6 pt-6 border-t border-gray-100">
+                        <p class="text-xs font-bold text-brand-teal uppercase tracking-wider mb-3 flex items-center"><i class="fa-solid fa-circle-check mr-1 text-sm"></i> Đã tìm thấy thợ phù hợp sẵn sàng nhận việc!</p>
+                        <div class="bg-brand-tealLight/50 border border-teal-100 rounded-xl p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                            <div class="flex items-center space-x-3">
+                                <img class="w-12 h-12 rounded-xl object-cover border-2 border-brand-teal" src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=150" alt="Tasker photo" onerror="this.src='https://placehold.co/100x100/0f766e/ffffff?text=Tasker'">
+                                <div>
+                                    <div class="flex items-center space-x-1.5">
+                                        <h4 class="font-bold text-sm text-gray-800">Minh Quân T.</h4>
+                                        <span class="bg-brand-teal text-white text-[8px] font-bold px-1.5 py-0.5 rounded uppercase"><i class="fa-solid fa-shield mr-0.5"></i> Đã xác minh</span>
+                                    </div>
+                                    <p class="text-xs text-gray-500 mt-1"><span class="text-amber-500 font-bold"><i class="fa-solid fa-star"></i> 4.9</span> • Cách bạn 200m • 98 việc thành công</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-2 w-full md:w-auto justify-end">
+                                <button onclick="rejectMatchedTasker()" class="px-4 py-2 border border-red-200 text-red-600 rounded-lg text-xs font-bold hover:bg-red-50">Bỏ qua</button>
+                                <button onclick="approveMatchedTasker()" class="px-5 py-2 bg-brand-orange hover:bg-brand-orangeHover text-white rounded-lg text-xs font-bold shadow-sm">Thuê thợ này ngay</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Seeker Active Jobs List Wrapper -->
+                <div class="bg-white rounded-2xl border border-brand-stoneBorder p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-6">
+                        <div>
+                            <h2 class="text-lg font-extrabold text-gray-800 font-poppins">Danh sách công việc đang hoạt động</h2>
+                            <p class="text-xs text-gray-500">Các tin việc vặt đang tuyển thợ hoặc đang được triển khai thực tế.</p>
+                        </div>
+                        <span id="seeker-active-jobs-count-text" class="bg-brand-orangeLight text-brand-orange text-xs font-bold px-3 py-1 rounded-full">2 công việc hoạt động</span>
+                    </div>
+
+                    <!-- Render Container -->
+                    <div id="seeker-active-jobs-list" class="space-y-4">
+                        <!-- Dynamic Jobs Rendered Here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB-TAB: SEEKER LIVE CHAT MESSENGER -->
+            <div id="seeker-sub-chat" class="hidden">
+                <div class="bg-white rounded-2xl border border-brand-stoneBorder shadow-sm h-[500px] flex overflow-hidden">
+                    
+                    <!-- Chat list side bar -->
+                    <div class="w-1/3 border-r border-brand-stoneBorder flex flex-col bg-stone-50/50">
+                        <div class="p-4 border-b border-brand-stoneBorder bg-white">
+                            <h3 class="font-bold text-xs text-gray-500 uppercase tracking-wider">Hội thoại gần đây</h3>
+                        </div>
+                        <div class="flex-grow overflow-y-auto" id="seeker-chat-sidebar">
+                            <!-- Clickable Active chats lists -->
+                        </div>
+                    </div>
+
+                    <!-- Chat conversation view area -->
+                    <div class="w-2/3 flex flex-col bg-white">
+                        <div id="seeker-chat-none-selected" class="flex-grow flex flex-col items-center justify-center p-6 text-center text-gray-400">
+                            <i class="fa-solid fa-comments text-4xl mb-2"></i>
+                            <p class="text-xs">Hãy chọn một cuộc trò chuyện từ thợ để trao đổi.</p>
+                        </div>
+
+                        <div id="seeker-chat-active-box" class="hidden flex-grow flex flex-col h-full">
+                            <!-- Chat box head -->
+                            <div class="p-4 border-b border-brand-stoneBorder flex items-center justify-between bg-stone-50/20">
+                                <div class="flex items-center space-x-3">
+                                    <img class="w-9 h-9 rounded-full object-cover border" src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=150" alt="">
+                                    <div>
+                                        <h4 class="font-extrabold text-sm text-gray-800" id="seeker-chat-header-name">Minh Quân T.</h4>
+                                        <p class="text-[10px] text-emerald-600 font-bold flex items-center"><span class="w-1 h-1 bg-emerald-500 rounded-full inline-block mr-1"></span> Đang kết nối trao đổi trực tiếp</p>
+                                    </div>
+                                </div>
+                                <span class="text-xs text-gray-400 font-semibold" id="seeker-chat-job-tag">Công việc</span>
+                            </div>
+
+                            <!-- Chat Messages Thread -->
+                            <div class="flex-grow p-4 overflow-y-auto space-y-3 bg-stone-50/30" id="seeker-chat-thread">
+                                <!-- Dynamic Messages rendered here -->
+                            </div>
+
+                            <!-- Chat Input footer -->
+                            <div class="p-3 border-t border-brand-stoneBorder bg-white">
+                                <form onsubmit="handleSendChatMessage(event, 'seeker')" class="flex items-center space-x-2">
+                                    <input type="text" id="seeker-chat-input-field" placeholder="Nhập tin nhắn..." class="flex-grow px-4 py-2.5 text-xs border border-brand-stoneBorder focus:outline-none focus:ring-1 focus:ring-brand-orange rounded-xl">
+                                    <button type="submit" class="bg-brand-orange hover:bg-brand-orangeHover text-white p-2.5 rounded-xl transition-all shadow-sm">
+                                        <i class="fa-solid fa-paper-plane text-xs"></i>
+                                    </button>
+                                </form>
+                                <p class="text-[9px] text-center text-gray-400 mt-1">Mẹo: Bạn có thể chuyển sang tab "Tasker" để tự đối đáp trả lời tin nhắn này!</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB-TAB: SEEKER BILLING HISTORY -->
+            <div id="seeker-sub-history" class="hidden">
+                <div class="bg-white rounded-2xl border border-brand-stoneBorder p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-6">
+                        <div>
+                            <h2 class="text-lg font-extrabold text-gray-800 font-poppins">Lịch sử giao dịch & Giải ngân</h2>
+                            <p class="text-xs text-gray-500">Các hồ sơ giao dịch thù lao đã thanh toán thành công thông qua ký quỹ an toàn.</p>
+                        </div>
+                        <i class="fa-solid fa-shield-circle-check text-brand-teal text-2xl"></i>
+                    </div>
+
+                    <div class="space-y-4" id="seeker-history-list">
+                        <!-- Rendered Completed List -->
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+
+    <!-- ==================== ROLE 2: TASKER WORKSPACE ==================== -->
+    <div id="tasker-workspace" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 tab-transition">
+        
+        <!-- Sidebar Navigation Buttons for Tasker -->
+        <div class="lg:col-span-3 flex flex-row lg:flex-col overflow-x-auto lg:overflow-visible space-x-2 lg:space-x-0 lg:space-y-2 bg-white lg:bg-transparent p-2 lg:p-0 rounded-2xl border border-brand-stoneBorder lg:border-none">
+            <button id="tasker-tab-board" onclick="setTaskerSubTab('board')" class="flex-shrink-0 flex items-center space-x-3 w-auto lg:w-full px-4 py-3.5 rounded-xl font-bold text-sm transition-all bg-brand-teal text-white shadow-md">
+                <i class="fa-solid fa-map"></i>
+                <span>Bản đồ & Bảng việc vặt</span>
+            </button>
+            <button id="tasker-tab-active" onclick="setTaskerSubTab('active')" class="flex-shrink-0 flex items-center space-x-3 w-auto lg:w-full px-4 py-3.5 rounded-xl font-bold text-sm transition-all text-gray-600 hover:bg-white hover:text-brand-teal border border-transparent hover:border-brand-stoneBorder">
+                <i class="fa-solid fa-person-running"></i>
+                <span class="flex-grow text-left">Việc tôi nhận làm</span>
+                <span id="tasker-jobs-badge" class="bg-brand-tealLight text-brand-teal text-xs px-2 py-0.5 rounded-full">1</span>
+            </button>
+            <button id="tasker-tab-chat" onclick="setTaskerSubTab('chat')" class="flex-shrink-0 flex items-center space-x-3 w-auto lg:w-full px-4 py-3.5 rounded-xl font-bold text-sm transition-all text-gray-600 hover:bg-white hover:text-brand-teal border border-transparent hover:border-brand-teal relative">
+                <i class="fa-solid fa-comment-dots"></i>
+                <span class="flex-grow text-left">Trò chuyện (Thợ)</span>
+                <span id="tasker-chat-dot" class="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full hidden"></span>
+            </button>
+            <button id="tasker-tab-earnings" onclick="setTaskerSubTab('earnings')" class="flex-shrink-0 flex items-center space-x-3 w-auto lg:w-full px-4 py-3.5 rounded-xl font-bold text-sm transition-all text-gray-600 hover:bg-white hover:text-brand-teal border border-transparent hover:border-brand-teal">
+                <i class="fa-solid fa-money-bill-trend-up"></i>
+                <span>Thu nhập & Danh hiệu</span>
+            </button>
+        </div>
+
+        <!-- Dynamic Content Panel for Tasker -->
+        <div class="lg:col-span-9 space-y-6">
+
+            <!-- SUB-TAB: TASKER ACTIVE BOARD & VISUAL MAP -->
+            <div id="tasker-sub-board" class="space-y-6">
+                <!-- Live Simulated Street Map -->
+                <div class="bg-white rounded-2xl border border-brand-stoneBorder p-4 shadow-sm">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center space-x-2 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                            <i class="fa-solid fa-street-view text-brand-teal text-sm"></i>
+                            <span>Bản đồ việc vặt Quận 1 (Thời gian thực)</span>
+                        </div>
+                        <span class="text-[11px] text-brand-teal font-extrabold flex items-center"><span class="w-2 h-2 bg-brand-teal rounded-full inline-block animate-ping mr-1.5"></span>Đã đồng bộ GPS thợ lân cận</span>
+                    </div>
+
+                    <!-- Dynamic SVG Map Container -->
+                    <div class="relative bg-stone-100 rounded-xl h-64 w-full border border-gray-200 overflow-hidden" id="interactive-map-box">
+                        <!-- Abstract street grid background lines -->
+                        <svg class="absolute inset-0 w-full h-full opacity-30" xmlns="http://www.w3.org/2000/svg">
+                            <line x1="10%" y1="0%" x2="10%" y2="100%" stroke="#4b5563" stroke-width="2"/>
+                            <line x1="45%" y1="0%" x2="45%" y2="100%" stroke="#4b5563" stroke-width="2"/>
+                            <line x1="80%" y1="0%" x2="80%" y2="100%" stroke="#4b5563" stroke-width="2"/>
+                            <line x1="0%" y1="30%" x2="100%" y2="30%" stroke="#4b5563" stroke-width="2"/>
+                            <line x1="0%" y1="75%" x2="100%" y2="75%" stroke="#4b5563" stroke-width="2"/>
+                            <!-- Diagonal Blvd -->
+                            <line x1="0%" y1="10%" x2="100%" y2="90%" stroke="#ea580c" stroke-width="3" stroke-dasharray="4"/>
+                        </svg>
+
+                        <!-- Street Labels -->
+                        <span class="absolute top-[20%] left-[5%] text-[9px] text-gray-400 font-bold uppercase tracking-wider">Lê Lợi Blvd</span>
+                        <span class="absolute top-[65%] left-[50%] text-[9px] text-gray-400 font-bold uppercase tracking-wider">Nguyễn Huệ Blvd</span>
+                        <span class="absolute top-[40%] left-[82%] text-[9px] text-gray-400 font-bold uppercase tracking-wider">Pasteur St</span>
+
+                        <!-- User Tasker GPS Pin -->
+                        <div class="absolute top-[50%] left-[45%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-20">
+                            <div class="bg-brand-teal text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-md border border-white mb-1">Bạn (Quân)</div>
+                            <div class="w-4 h-4 bg-brand-teal rounded-full border-2 border-white flex items-center justify-center animate-bounce shadow-lg">
+                                <div class="w-1.5 h-1.5 bg-white rounded-full"></div>
+                            </div>
+                        </div>
+
+                        <!-- Dynamic Active job markers -->
+                        <div id="dynamic-map-markers" class="absolute inset-0 z-10">
+                            <!-- Injected by JavaScript based on activeJobs state -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live job listings board -->
+                <div class="bg-white rounded-2xl border border-brand-stoneBorder p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h2 class="text-base font-extrabold text-gray-800 font-poppins">Bảng tin việc vặt xung quanh bạn</h2>
+                            <p class="text-xs text-gray-500">Bấm chọn công việc trên bản đồ hoặc bảng danh sách dưới đây để nhận việc ngay.</p>
+                        </div>
+                        <span id="tasker-available-jobs-count" class="bg-brand-tealLight text-brand-teal text-xs font-bold px-3 py-1 rounded-full">1 việc đang tuyển</span>
+                    </div>
+
+                    <!-- Available job cards list -->
+                    <div id="tasker-available-jobs-list" class="space-y-4">
+                        <!-- Dynamic render -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB-TAB: TASKER ACCEPTED WORK MANAGER -->
+            <div id="tasker-sub-active" class="hidden space-y-6">
+                <div class="bg-white rounded-2xl border border-brand-stoneBorder p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-6">
+                        <div>
+                            <h2 class="text-base font-extrabold text-gray-800 font-poppins">Đơn việc bạn đang xử lý</h2>
+                            <p class="text-xs text-gray-500">Hoàn thành công việc đúng tiến độ và báo cáo cho Seeker để nhận giải ngân thù lao.</p>
+                        </div>
+                        <i class="fa-solid fa-person-running text-brand-teal text-2xl"></i>
+                    </div>
+
+                    <div id="tasker-assigned-jobs-list" class="space-y-4">
+                        <!-- Dynamic Assigned Jobs Render -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB-TAB: TASKER LIVE CHAT MESSENGER -->
+            <div id="tasker-sub-chat" class="hidden">
+                <div class="bg-white rounded-2xl border border-brand-stoneBorder shadow-sm h-[500px] flex overflow-hidden">
+                    
+                    <!-- Chat list side bar -->
+                    <div class="w-1/3 border-r border-brand-stoneBorder flex flex-col bg-stone-50/50">
+                        <div class="p-4 border-b border-brand-stoneBorder bg-white">
+                            <h3 class="font-bold text-xs text-gray-500 uppercase tracking-wider">Khách hàng trao đổi</h3>
+                        </div>
+                        <div class="flex-grow overflow-y-auto" id="tasker-chat-sidebar">
+                            <!-- Clickable Active chats lists -->
+                        </div>
+                    </div>
+
+                    <!-- Chat conversation view area -->
+                    <div class="w-2/3 flex flex-col bg-white">
+                        <div id="tasker-chat-none-selected" class="flex-grow flex flex-col items-center justify-center p-6 text-center text-gray-400">
+                            <i class="fa-solid fa-comments text-4xl mb-2"></i>
+                            <p class="text-xs">Hãy chọn cuộc trò chuyện từ khách để thương thảo.</p>
+                        </div>
+
+                        <div id="tasker-chat-active-box" class="hidden flex-grow flex flex-col h-full">
+                            <!-- Chat box head -->
+                            <div class="p-4 border-b border-brand-stoneBorder flex items-center justify-between bg-stone-50/20">
+                                <div class="flex items-center space-x-3">
+                                    <img class="w-9 h-9 rounded-full object-cover border" src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=150" alt="">
+                                    <div>
+                                        <h4 class="font-extrabold text-sm text-gray-800" id="tasker-chat-header-name">Khánh Vy (Khách)</h4>
+                                        <p class="text-[10px] text-emerald-600 font-bold flex items-center"><span class="w-1 h-1 bg-emerald-500 rounded-full inline-block mr-1"></span> Đang kết nối trao đổi trực tiếp</p>
+                                    </div>
+                                </div>
+                                <span class="text-xs text-gray-400 font-semibold" id="tasker-chat-job-tag">Công việc</span>
+                            </div>
+
+                            <!-- Chat Messages Thread -->
+                            <div class="flex-grow p-4 overflow-y-auto space-y-3 bg-stone-50/30" id="tasker-chat-thread">
+                                <!-- Dynamic Messages rendered here -->
+                            </div>
+
+                            <!-- Chat Input footer -->
+                            <div class="p-3 border-t border-brand-stoneBorder bg-white">
+                                <form onsubmit="handleSendChatMessage(event, 'tasker')" class="flex items-center space-x-2">
+                                    <input type="text" id="tasker-chat-input-field" placeholder="Nhập tin nhắn..." class="flex-grow px-4 py-2.5 text-xs border border-brand-stoneBorder focus:outline-none focus:ring-1 focus:ring-brand-teal rounded-xl">
+                                    <button type="submit" class="bg-brand-teal hover:bg-brand-tealHover text-white p-2.5 rounded-xl transition-all shadow-sm">
+                                        <i class="fa-solid fa-paper-plane text-xs"></i>
+                                    </button>
+                                </form>
+                                <p class="text-[9px] text-center text-gray-400 mt-1">Mẹo: Bạn có thể chuyển sang tab "Người Thuê" để tự đối đáp trả lời tin nhắn này!</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB-TAB: TASKER EARNINGS STATUS -->
+            <div id="tasker-sub-earnings" class="hidden space-y-6">
+                <!-- Quick Stats Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-brand-stoneBorder shadow-sm">
+                        <p class="text-xs font-bold text-gray-500 uppercase">Thu nhập tháng này</p>
+                        <h3 class="text-xl font-extrabold text-brand-teal mt-2" id="tasker-stat-earnings">2,850,000 VND</h3>
+                        <p class="text-[10px] text-gray-400 mt-1">Đã khấu trừ 10% hoa hồng nền tảng</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-brand-stoneBorder shadow-sm">
+                        <p class="text-xs font-bold text-gray-500 uppercase">Số việc đã làm</p>
+                        <h3 class="text-xl font-extrabold text-gray-800 mt-2" id="tasker-stat-count">12 đơn việc</h3>
+                        <p class="text-[10px] text-gray-400 mt-1">Tỷ lệ hoàn thành công việc: 100%</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-brand-stoneBorder shadow-sm">
+                        <p class="text-xs font-bold text-gray-500 uppercase">Xếp hạng & Độ tin cậy</p>
+                        <h3 class="text-xl font-extrabold text-amber-500 mt-2 flex items-center space-x-1.5">
+                            <span>4.9</span>
+                            <span class="text-sm"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i></span>
+                        </h3>
+                        <p class="text-[10px] text-brand-teal font-bold mt-1">Huy hiệu: Tasker Uy Tín Cao</p>
+                    </div>
+                </div>
+
+                <!-- Earnings history table -->
+                <div class="bg-white rounded-2xl border border-brand-stoneBorder p-6 shadow-sm">
+                    <h3 class="font-bold text-sm text-gray-800 mb-4 uppercase tracking-wider">Nhật ký thù lao giải ngân</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-stone-50 border-b border-brand-stoneBorder">
+                                    <th class="p-3 font-bold text-gray-600">Ngày làm</th>
+                                    <th class="p-3 font-bold text-gray-600">Nội dung công việc</th>
+                                    <th class="p-3 font-bold text-gray-600">Khách hàng</th>
+                                    <th class="p-3 font-bold text-gray-600 text-right">Mức nhận (VND)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tasker-earnings-table-body" class="divide-y divide-brand-stoneBorder">
+                                <!-- Dynamic complete jobs earnings history -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</main>
+
+<!-- Shared Dynamic Toast system (To replace bad alert dialog calls) -->
+<div id="toast-box" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 pointer-events-none transition-all duration-300 bg-brand-stoneDark text-white px-5 py-3 rounded-xl shadow-2xl flex items-center space-x-3 text-sm">
+    <span class="text-brand-orange text-lg" id="toast-icon"><i class="fa-solid fa-circle-info"></i></span>
+    <span id="toast-message" class="font-medium">Thông báo hệ thống</span>
+</div>
+
+<!-- Modal Dialog: Seeker Releases Escrow & Rates Tasker -->
+<div id="completion-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-brand-stoneBorder transform transition-all scale-95 opacity-0 duration-300" id="completion-modal-container">
+        <div class="text-center space-y-4">
+            <div class="w-16 h-16 bg-brand-tealLight text-brand-teal rounded-full flex items-center justify-center text-3xl mx-auto shadow-md">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-extrabold text-gray-900" id="modal-payment-title">Giải ngân tiền công?</h3>
+                <p class="text-xs text-gray-500 mt-1">Bằng việc bấm xác nhận, tiền từ tài khoản ký quỹ an toàn sẽ được chuyển trực tiếp cho ví của thợ. Giao dịch được hoàn tất thành công.</p>
+            </div>
+            
+            <!-- Dynamic Rating stars -->
+            <div class="bg-stone-50 p-4 rounded-xl border border-brand-stoneBorder">
+                <p class="text-xs font-bold text-gray-700 mb-2">Đánh giá chất lượng phục vụ của thợ:</p>
+                <div class="flex justify-center space-x-2 text-2xl text-amber-400" id="modal-rating-stars-row">
+                    <button type="button" onclick="setSimulatedRating(1)" class="hover:scale-110 transition-transform"><i class="fa-solid fa-star"></i></button>
+                    <button type="button" onclick="setSimulatedRating(2)" class="hover:scale-110 transition-transform"><i class="fa-solid fa-star"></i></button>
+                    <button type="button" onclick="setSimulatedRating(3)" class="hover:scale-110 transition-transform"><i class="fa-solid fa-star"></i></button>
+                    <button type="button" onclick="setSimulatedRating(4)" class="hover:scale-110 transition-transform"><i class="fa-solid fa-star"></i></button>
+                    <button type="button" onclick="setSimulatedRating(5)" class="hover:scale-110 transition-transform"><i class="fa-solid fa-star"></i></button>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-3 pt-2">
+                <button type="button" onclick="closeEscrowReleaseModal()" class="flex-1 py-3 border border-gray-300 rounded-xl font-bold text-xs text-gray-600 hover:bg-gray-50">Để sau</button>
+                <button type="button" onclick="executeEscrowReleasePayment()" class="flex-1 py-3 bg-brand-orange hover:bg-brand-orangeHover text-white font-bold text-xs rounded-xl shadow-md">Xác nhận giải ngân</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Dialog: Tasker Rates Seeker (2-Way Rating) -->
+<div id="tasker-rating-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-brand-stoneBorder transform transition-all scale-95 opacity-0 duration-300" id="tasker-rating-modal-container">
+        <div class="text-center space-y-4">
+            <div class="w-16 h-16 bg-brand-tealLight text-brand-teal rounded-full flex items-center justify-center text-3xl mx-auto shadow-md">
+                <i class="fa-solid fa-star"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-extrabold text-gray-900">Đánh giá khách hàng (Seeker)?</h3>
+                <p class="text-xs text-gray-500 mt-1">Hãy đánh giá mức độ thân thiện, rõ ràng trong công việc và thanh toán của khách hàng để xây dựng cộng đồng uy tín.</p>
+            </div>
+            
+            <div class="bg-stone-50 p-4 rounded-xl border border-brand-stoneBorder">
+                <p class="text-xs font-bold text-gray-700 mb-2">Số sao đánh giá Seeker:</p>
+                <div class="flex justify-center space-x-2 text-2xl text-amber-400" id="tasker-rating-stars-row">
+                    <button type="button" onclick="setSimulatedTaskerRating(1)" class="hover:scale-110 transition-transform"><i class="fa-solid fa-star"></i></button>
+                    <button type="button" onclick="setSimulatedTaskerRating(2)" class="hover:scale-110 transition-transform"><i class="fa-solid fa-star"></i></button>
+                    <button type="button" onclick="setSimulatedTaskerRating(3)" class="hover:scale-110 transition-transform"><i class="fa-solid fa-star"></i></button>
+                    <button type="button" onclick="setSimulatedTaskerRating(4)" class="hover:scale-110 transition-transform"><i class="fa-solid fa-star"></i></button>
+                    <button type="button" onclick="setSimulatedTaskerRating(5)" class="hover:scale-110 transition-transform"><i class="fa-solid fa-star"></i></button>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-3 pt-2">
+                <button type="button" onclick="closeTaskerRatingModal()" class="flex-1 py-3 border border-gray-300 rounded-xl font-bold text-xs text-gray-600 hover:bg-gray-50">Để sau</button>
+                <button type="button" onclick="executeTaskerRating()" class="flex-1 py-3 bg-brand-teal hover:bg-brand-tealHover text-white font-bold text-xs rounded-xl shadow-md">Gửi đánh giá</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Global Shared In-Memory Platform Database
+    window.GiGoodState = {
+        currentUserRole: 'seeker', // 'seeker' or 'tasker'
+        seekerSubTab: 'create', // 'create', 'jobs', 'chat', 'history'
+        taskerSubTab: 'board', // 'board', 'active', 'chat', 'earnings'
+        
+        // Dynamic balance pools
+        seekerWallet: 1420000,
+        taskerWallet: 2850000,
+        escrowHeldPool: 150000, // starting held funds
+
+        // Active conversation memory thread map
+        activeChatId: null, // job ID of current active chat
+        
+        // Central jobs catalog (Shared dynamic state across dual interfaces)
+        jobs: [
+            {
+                id: 201,
+                title: 'Khơi thông thoát sàn toilet tràn nước',
+                category: 'repair',
+                budget: 150000,
+                location: '120 Nguyễn Huệ, Phường Bến Nghé, Quận 1',
+                description: 'Đường thoát nước phòng tắm bị tắc rác bẩn gây tràn. Cần thợ đem theo dây thông tắc lò xo dài tối thiểu 3m xử lý triệt để.',
+                status: 'assigned', // 'finding' | 'assigned' | 'completed' | 'cancelled'
+                seekerName: 'Khánh Vy',
+                taskerName: 'Minh Quân T.',
+                timeTag: '25 phút trước',
+                chats: [
+                    { sender: 'tasker', text: 'Chào chị Vy, em vừa nhận đơn thông thoát sàn của mình. Em chuẩn bị đồ đạc rồi chạy qua liền đây chị nha.', time: '10:42' },
+                    { sender: 'seeker', text: 'Chào em, nhớ mang theo máy thông tắc lò xo loại lớn nhé. Đường cống nhà chị dài lắm.', time: '10:44' },
+                    { sender: 'tasker', text: 'Dạ vâng ạ, máy lò xo em bỏ sẵn sau xe rồi, tầm 10 phút nữa em có mặt chị ạ.', time: '10:45' }
+                ],
+                seekerRating: null, // Rating from Seeker to Tasker
+                taskerRating: null, // Rating from Tasker to Seeker
+                isCompletedReportedByTasker: false,
+                mapX: '20%',
+                mapY: '45%'
+            },
+            {
+                id: 202,
+                title: 'Giao gấp hộp bánh ngọt cho khách hàng',
+                category: 'delivery',
+                budget: 45000,
+                location: '88 Pasteur, Quận 1 đến Quận 3',
+                description: 'Cần một bạn shipper chạy cẩn thận bọc màng khí tránh va đập hư hỏng trang trí mặt bánh.',
+                status: 'finding',
+                seekerName: 'Khánh Vy',
+                taskerName: null,
+                timeTag: '2 giờ trước',
+                chats: [],
+                seekerRating: null,
+                taskerRating: null,
+                isCompletedReportedByTasker: false,
+                mapX: '70%',
+                mapY: '35%'
+            }
+        ]
+    };
+
+    // Tracking variables for simulated radar matching
+    let matchingTimerInterval = null;
+    let matchingJobIdRef = null;
+    let matchingJobBudgetRef = null;
+    let currentCompletingJobIdRef = null;
+    let selectedStarRating = 5;
+    
+    let selectedTaskerStarRating = 5;
+    let currentRatingJobIdRef = null;
+
+    // Start App Simulator
+    window.onload = function() {
+        renderGlobalBalances();
+        refreshAllDashboards();
+    };
+
+    // ==================== NAVIGATION AND CORE ROLE SWITCH LOGIC ====================
+    function switchUserRole(targetRole) {
+        window.GiGoodState.currentUserRole = targetRole;
+
+        const toggleSeekerBtn = document.getElementById('toggle-seeker');
+        const toggleTaskerBtn = document.getElementById('toggle-tasker');
+        const seekerWorkspace = document.getElementById('seeker-workspace');
+        const taskerWorkspace = document.getElementById('tasker-workspace');
+        const roleBadge = document.getElementById('role-badge');
+
+        if (targetRole === 'seeker') {
+            // Apply Seeker View styles
+            toggleSeekerBtn.className = "px-4 py-2 rounded-lg text-xs font-extrabold transition-all duration-300 flex items-center space-x-2 bg-white text-brand-orange shadow-sm";
+            toggleTaskerBtn.className = "px-4 py-2 rounded-lg text-xs font-extrabold transition-all duration-300 flex items-center space-x-2 text-gray-500 hover:text-gray-800";
+            
+            seekerWorkspace.classList.remove('hidden');
+            taskerWorkspace.classList.add('hidden');
+            
+            roleBadge.innerText = "Người Thuê (Seeker)";
+            roleBadge.className = "bg-brand-orangeLight text-brand-orange text-xs font-bold px-2.5 py-1 rounded-full uppercase tracking-wider";
+            showToast('Chuyển sang vai trò Người Thuê (Seeker) - Khách hàng');
+        } else {
+            // Apply Tasker View styles
+            toggleTaskerBtn.className = "px-4 py-2 rounded-lg text-xs font-extrabold transition-all duration-300 flex items-center space-x-2 bg-brand-teal text-white shadow-sm";
+            toggleSeekerBtn.className = "px-4 py-2 rounded-lg text-xs font-extrabold transition-all duration-300 flex items-center space-x-2 text-gray-500 hover:text-gray-800";
+            
+            taskerWorkspace.classList.remove('hidden');
+            seekerWorkspace.classList.add('hidden');
+            
+            roleBadge.innerText = "Người Nhận Việc (Tasker)";
+            roleBadge.className = "bg-brand-tealLight text-brand-teal text-xs font-bold px-2.5 py-1 rounded-full uppercase tracking-wider";
+            showToast('Chuyển sang vai trò Người Nhận Việc (Tasker) - Thợ làm việc');
+        }
+
+        renderGlobalBalances();
+        refreshAllDashboards();
+    }
+
+    // RENDER ESCROW AND WALLET SUMS
+    function renderGlobalBalances() {
+        const isSeeker = window.GiGoodState.currentUserRole === 'seeker';
+        
+        // Sum up total held in escrow
+        const heldEscrow = window.GiGoodState.jobs
+            .filter(j => j.status === 'assigned')
+            .reduce((sum, j) => sum + j.budget, 0);
+            
+        window.GiGoodState.escrowHeldPool = heldEscrow;
+
+        document.getElementById('global-escrow-balance').innerText = heldEscrow.toLocaleString('vi-VN') + ' VND';
+
+        if (isSeeker) {
+            document.getElementById('wallet-title').innerText = "Ví của Vy (Khách)";
+            document.getElementById('global-wallet-balance').innerText = window.GiGoodState.seekerWallet.toLocaleString('vi-VN') + ' VND';
+            document.getElementById('wallet-card-container').className = "flex items-center space-x-2 bg-gray-50 border border-gray-200 px-3 py-1.5 rounded-xl";
+        } else {
+            document.getElementById('wallet-title').innerText = "Ví của Quân (Thợ)";
+            document.getElementById('global-wallet-balance').innerText = window.GiGoodState.taskerWallet.toLocaleString('vi-VN') + ' VND';
+            document.getElementById('wallet-card-container').className = "flex items-center space-x-2 bg-brand-tealLight border border-teal-200 px-3 py-1.5 rounded-xl";
+        }
+    }
+
+    // CONTROL SUB-TAB DISPLAYS
+    function setSeekerSubTab(subTabName) {
+        window.GiGoodState.seekerSubTab = subTabName;
+        
+        // Toggle sub tab view visibility
+        const tabs = ['create', 'jobs', 'chat', 'history'];
+        tabs.forEach(tab => {
+            const el = document.getElementById(`seeker-sub-${tab}`);
+            const btn = document.getElementById(`seeker-tab-${tab}`);
+            if (el) {
+                if (tab === subTabName) {
+                    el.classList.remove('hidden');
+                    btn.className = "flex-shrink-0 flex items-center space-x-3 w-auto lg:w-full px-4 py-3.5 rounded-xl font-bold text-sm transition-all bg-brand-orange text-white shadow-md";
+                } else {
+                    el.classList.add('hidden');
+                    btn.className = "flex-shrink-0 flex items-center space-x-3 w-auto lg:w-full px-4 py-3.5 rounded-xl font-bold text-sm transition-all text-gray-600 hover:bg-white hover:text-brand-orange border border-transparent hover:border-brand-stoneBorder";
+                }
+            }
+        });
+
+        if (subTabName === 'chat') {
+            document.getElementById('seeker-chat-dot').classList.add('hidden');
+        }
+
+        refreshAllDashboards();
+    }
+
+    function setTaskerSubTab(subTabName) {
+        window.GiGoodState.taskerSubTab = subTabName;
+
+        const tabs = ['board', 'active', 'chat', 'earnings'];
+        tabs.forEach(tab => {
+            const el = document.getElementById(`tasker-sub-${tab}`);
+            const btn = document.getElementById(`tasker-tab-${tab}`);
+            if (el) {
+                if (tab === subTabName) {
+                    el.classList.remove('hidden');
+                    btn.className = "flex-shrink-0 flex items-center space-x-3 w-auto lg:w-full px-4 py-3.5 rounded-xl font-bold text-sm transition-all bg-brand-teal text-white shadow-md";
+                } else {
+                    el.classList.add('hidden');
+                    btn.className = "flex-shrink-0 flex items-center space-x-3 w-auto lg:w-full px-4 py-3.5 rounded-xl font-bold text-sm transition-all text-gray-600 hover:bg-white hover:text-brand-teal border border-transparent hover:border-brand-stoneBorder";
+                }
+            }
+        });
+
+        if (subTabName === 'chat') {
+            document.getElementById('tasker-chat-dot').classList.add('hidden');
+        }
+
+        refreshAllDashboards();
+    }
+
+    // ==================== GLOBAL CONTENT RENDERERS ====================
+    function refreshAllDashboards() {
+        // Redraw content databases on both sides
+        renderSeekerActiveJobs();
+        renderSeekerHistory();
+        renderSeekerChatSidePanel();
+        renderSeekerChatConversation();
+
+        renderTaskerMapPins();
+        renderTaskerAvailableJobs();
+        renderTaskerAssignedJobs();
+        renderTaskerChatSidePanel();
+        renderTaskerChatConversation();
+        renderTaskerEarningsTable();
+    }
+
+
+    // ==================== SEEKER ACTIONS ====================
+    // Apply Job Template
+    function applyTemplate(title, budget, category, location) {
+        document.getElementById('job-title').value = title;
+        document.getElementById('job-budget').value = budget;
+        document.getElementById('job-category').value = category;
+        document.getElementById('job-location').value = location + ", Quận 1, TP.HCM";
+        showToast('Đã áp dụng mẫu thông tin nhanh!');
+    }
+
+    // Add priority push fee
+    function addBoostFee() {
+        const input = document.getElementById('job-budget');
+        const current = parseInt(input.value) || 0;
+        input.value = current + 15000;
+        showToast('Đã thêm 15,000 VND thù lao đẩy tin khẩn cấp!');
+    }
+
+    // Process Form Post Job
+    function handlePostJob(event) {
+        event.preventDefault();
+
+        const title = document.getElementById('job-title').value.trim();
+        const category = document.getElementById('job-category').value;
+        const budget = parseInt(document.getElementById('job-budget').value) || 10000;
+        const description = document.getElementById('job-desc').value.trim();
+        const location = document.getElementById('job-location').value.trim();
+
+        if (window.GiGoodState.seekerWallet < budget) {
+            showToast('Số dư ví của bạn không đủ để thực hiện ký quỹ cho công việc này!', 'error');
+            return;
+        }
+
+        // Deduct from seeker balance
+        window.GiGoodState.seekerWallet -= budget;
+
+        // Generate a random position on map
+        const mapX = Math.floor(Math.random() * 60 + 20) + "%";
+        const mapY = Math.floor(Math.random() * 50 + 15) + "%";
+
+        // Construct new job post entry
+        const newJob = {
+            id: Date.now(),
+            title: title,
+            category: category,
+            budget: budget,
+            location: location,
+            description: description,
+            status: 'finding',
+            seekerName: 'Khánh Vy',
+            taskerName: null,
+            timeTag: 'Vừa xong',
+            chats: [],
+            seekerRating: null,
+            taskerRating: null,
+            isCompletedReportedByTasker: false,
+            mapX: mapX,
+            mapY: mapY
+        };
+
+        window.GiGoodState.jobs.push(newJob);
+
+        // Reset form inputs
+        document.getElementById('job-title').value = '';
+        document.getElementById('job-desc').value = '';
+        document.getElementById('job-budget').value = '';
+
+        showToast('Ký quỹ an toàn thành công! Đang quét thợ xung quanh...', 'success');
+        renderGlobalBalances();
+
+        // Switch to "My Jobs" tab and launch search simulation
+        setSeekerSubTab('jobs');
+        runMatchingRadarSimulation(newJob.id, title, budget);
+    }
+
+    // Start scanning simulation
+    function runMatchingRadarSimulation(jobId, jobTitle, budget) {
+        matchingJobIdRef = jobId;
+        matchingJobBudgetRef = budget;
+
+        const panel = document.getElementById('seeker-matching-panel');
+        panel.classList.remove('hidden');
+        document.getElementById('seeker-matching-job-title').innerText = jobTitle;
+        document.getElementById('matched-tasker-view').classList.add('hidden');
+
+        // Scroll to the matcher panel
+        panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        let elapsed = 0;
+        clearInterval(matchingTimerInterval);
+        matchingTimerInterval = setInterval(() => {
+            elapsed++;
+            const seconds = elapsed < 10 ? '0' + elapsed : elapsed;
+            document.getElementById('seeker-searching-timer').innerText = `Quét: 00:${seconds}`;
+
+            // Automatic realistic matchmaking trigger after 5 seconds
+            if (elapsed === 5) {
+                document.getElementById('matched-tasker-view').classList.remove('hidden');
+                showToast('Hệ thống tìm thấy thợ phù hợp sẵn sàng nhận việc!');
+            }
+        }, 1000);
+    }
+
+    function cancelMatchingSession() {
+        clearInterval(matchingTimerInterval);
+        document.getElementById('seeker-matching-panel').classList.add('hidden');
+        showToast('Đã hủy tìm kiếm thợ.');
+    }
+
+    function triggerSimulatedTaskerMatch() {
+        document.getElementById('matched-tasker-view').classList.remove('hidden');
+        showToast('Kết nối nhanh thợ trong bán kính 200m!');
+    }
+
+    function rejectMatchedTasker() {
+        document.getElementById('matched-tasker-view').classList.add('hidden');
+        showToast('Đang tiếp tục quét tìm thợ thay thế...');
+    }
+
+    // Seeker accepts the matched worker
+    function approveMatchedTasker() {
+        clearInterval(matchingTimerInterval);
+        document.getElementById('seeker-matching-panel').classList.add('hidden');
+
+        const job = window.GiGoodState.jobs.find(j => j.id === matchingJobIdRef);
+        if (job) {
+            job.status = 'assigned';
+            job.taskerName = 'Minh Quân T.';
+            
+            // Generate basic starting chat message
+            job.chats = [
+                { sender: 'tasker', text: 'Chào chị Vy, em vừa nhận đơn của mình. Chị cho em xin thêm thông tin nha.', time: 'Bây giờ' }
+            ];
+            
+            window.GiGoodState.activeChatId = job.id;
+        }
+
+        renderGlobalBalances();
+        refreshAllDashboards();
+        showToast('Tuyển dụng thợ thành công! Bạn có thể vào ô Chat để trao đổi.', 'success');
+
+        // Trigger notification sound mockup after delay
+        setTimeout(() => {
+            document.getElementById('seeker-chat-dot').classList.remove('hidden');
+            showToast('Thợ Minh Quân T. vừa gửi một tin nhắn mới!');
+        }, 3000);
+    }
+
+    // Cancel dynamic job posts before assignees
+    function cancelOrRefundJobPost(jobId, budget) {
+        // Refund cash
+        window.GiGoodState.seekerWallet += budget;
+        // Delete job entry
+        window.GiGoodState.jobs = window.GiGoodState.jobs.filter(j => j.id !== jobId);
+
+        renderGlobalBalances();
+        refreshAllDashboards();
+        showToast('Thu hồi đơn việc vặt và hoàn phí ký quỹ 100%!', 'success');
+    }
+
+    // Render Seeker Current Work view
+    function renderSeekerActiveJobs() {
+        const container = document.getElementById('seeker-active-jobs-list');
+        container.innerHTML = '';
+
+        const activeList = window.GiGoodState.jobs.filter(j => j.status === 'finding' || j.status === 'assigned');
+        
+        document.getElementById('seeker-active-jobs-count-text').innerText = `${activeList.length} công việc hoạt động`;
+        document.getElementById('seeker-jobs-badge').innerText = activeList.length;
+
+        if (activeList.length === 0) {
+            container.innerHTML = `
+                <div class="text-center py-10 text-gray-400">
+                    <i class="fa-solid fa-folder-open text-3xl mb-2 block"></i>
+                    <p class="text-xs">Không có công việc nào đang hoạt động.</p>
+                </div>
+            `;
+            return;
+        }
+
+        activeList.forEach(job => {
+            const isAssigned = job.status === 'assigned';
+            
+            const badge = isAssigned
+                ? `<span class="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 rounded font-extrabold uppercase">Đang thực hiện</span>`
+                : `<span class="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded font-extrabold uppercase">Đang quét tìm thợ</span>`;
+
+            // Action UI block depending on task state
+            let actionsBlock = '';
+            if (isAssigned) {
+                // If worker requested completed
+                const completeButton = job.isCompletedReportedByTasker
+                    ? `<button onclick="openEscrowReleaseModal(${job.id})" class="px-4 py-2 bg-brand-orange hover:bg-brand-orangeHover text-white text-xs font-bold rounded-lg transition-all shadow-sm animate-pulse"><i class="fa-solid fa-circle-exclamation mr-1"></i>Thợ báo xong - Giải ngân ngay</button>`
+                    : `<button onclick="openEscrowReleaseModal(${job.id})" class="px-4 py-2 bg-brand-teal hover:bg-brand-tealHover text-white text-xs font-bold rounded-lg transition-all shadow-sm">Xác nhận hoàn thành</button>`;
+
+                actionsBlock = `
+                    <div class="flex items-center space-x-2">
+                        <img class="w-8 h-8 rounded-full object-cover border" src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=150" alt="">
+                        <div class="text-left text-xs mr-2">
+                            <p class="font-bold">Thợ: ${job.taskerName}</p>
+                            <p class="text-amber-500 font-semibold"><i class="fa-solid fa-star"></i> 4.9</p>
+                        </div>
+                        <button onclick="launchDirectChat(${job.id}, 'seeker')" class="p-2.5 bg-brand-orangeLight text-brand-orange rounded-xl hover:bg-brand-orange hover:text-white transition-all text-xs" title="Nhắn tin cho thợ"><i class="fa-solid fa-comment-dots"></i></button>
+                        ${completeButton}
+                    </div>
+                `;
+            } else {
+                actionsBlock = `
+                    <div class="flex items-center space-x-2">
+                        <button onclick="runMatchingRadarSimulation(${job.id}, '${job.title}', ${job.budget})" class="px-4 py-2 bg-brand-orange hover:bg-brand-orangeHover text-white text-xs font-bold rounded-lg transition-all shadow-sm"><i class="fa-solid fa-satellite-dish mr-1"></i>Quét lại</button>
+                        <button onclick="cancelOrRefundJobPost(${job.id}, ${job.budget})" class="p-2.5 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-all"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>
+                `;
+            }
+
+            const card = document.createElement('div');
+            card.className = "border border-brand-stoneBorder rounded-xl p-5 bg-white hover:shadow-sm transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-4";
+            card.innerHTML = `
+                <div class="space-y-1.5 flex-grow">
+                    <div class="flex items-center space-x-2">
+                        ${badge}
+                        <span class="text-xs text-gray-400 font-medium">${job.timeTag}</span>
+                    </div>
+                    <h4 class="font-extrabold text-gray-800 text-sm">${job.title}</h4>
+                    <p class="text-xs text-gray-500 leading-relaxed"><i class="fa-solid fa-location-dot text-brand-orange mr-1"></i> ${job.location} • Phí thù lao: <strong class="text-brand-orange font-bold">${job.budget.toLocaleString('vi-VN')} VND</strong></p>
+                </div>
+                <div class="flex-shrink-0 w-full md:w-auto border-t md:border-t-0 border-gray-100 pt-3 md:pt-0 flex items-center justify-end">
+                    ${actionsBlock}
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    // Seeker releases escrow payment
+    function openEscrowReleaseModal(jobId) {
+        currentCompletingJobIdRef = jobId;
+        const job = window.GiGoodState.jobs.find(j => j.id === jobId);
+        if (job) {
+            document.getElementById('modal-payment-title').innerText = `Giải ngân ${job.budget.toLocaleString('vi-VN')} đ?`;
+        }
+
+        const modal = document.getElementById('completion-modal');
+        const container = document.getElementById('completion-modal-container');
+
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+            container.classList.remove('scale-95', 'opacity-0');
+        }, 50);
+    }
+
+    function closeEscrowReleaseModal() {
+        const container = document.getElementById('completion-modal-container');
+        container.classList.add('scale-95', 'opacity-0');
+        setTimeout(() => {
+            document.getElementById('completion-modal').classList.add('hidden');
+        }, 150);
+    }
+
+    function setSimulatedRating(score) {
+        selectedStarRating = score;
+        const stars = document.getElementById('modal-rating-stars-row').children;
+        for (let i = 0; i < 5; i++) {
+            if (i < score) {
+                stars[i].innerHTML = '<i class="fa-solid fa-star"></i>';
+            } else {
+                stars[i].innerHTML = '<i class="fa-regular fa-star"></i>';
+            }
+        }
+    }
+
+    function executeEscrowReleasePayment() {
+        const jobId = currentCompletingJobIdRef;
+        const job = window.GiGoodState.jobs.find(j => j.id === jobId);
+
+        if (job) {
+            job.status = 'completed';
+            job.seekerRating = selectedStarRating;
+            
+            // Transfer funds from escrow pool to tasker wallet
+            window.GiGoodState.taskerWallet += (job.budget * 0.9); // Exclude 10% commission
+
+            showToast('Giải ngân thành công! Tiền đã chuyển vào ví Thợ. Đừng quên nhắc Thợ đánh giá lại bạn nhé!', 'success');
+        }
+
+        closeEscrowReleaseModal();
+        renderGlobalBalances();
+        refreshAllDashboards();
+    }
+
+    // Tasker Rating Functions
+    function openTaskerRatingModal(jobId) {
+        currentRatingJobIdRef = jobId;
+        setSimulatedTaskerRating(5); // Default with 5 stars
+        
+        const modal = document.getElementById('tasker-rating-modal');
+        const container = document.getElementById('tasker-rating-modal-container');
+
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+            container.classList.remove('scale-95', 'opacity-0');
+        }, 50);
+    }
+
+    function closeTaskerRatingModal() {
+        const container = document.getElementById('tasker-rating-modal-container');
+        container.classList.add('scale-95', 'opacity-0');
+        setTimeout(() => {
+            document.getElementById('tasker-rating-modal').classList.add('hidden');
+        }, 150);
+    }
+
+    function setSimulatedTaskerRating(score) {
+        selectedTaskerStarRating = score;
+        const stars = document.getElementById('tasker-rating-stars-row').children;
+        for (let i = 0; i < 5; i++) {
+            if (i < score) {
+                stars[i].innerHTML = '<i class="fa-solid fa-star"></i>';
+            } else {
+                stars[i].innerHTML = '<i class="fa-regular fa-star"></i>';
+            }
+        }
+    }
+
+    function executeTaskerRating() {
+        const jobId = currentRatingJobIdRef;
+        const job = window.GiGoodState.jobs.find(j => j.id === jobId);
+
+        if (job) {
+            job.taskerRating = selectedTaskerStarRating;
+            showToast('Cảm ơn bạn đã gửi đánh giá khách hàng thành công!', 'success');
+        }
+
+        closeTaskerRatingModal();
+        refreshAllDashboards();
+    }
+
+    // Seeker Complete History Logs
+    function renderSeekerHistory() {
+        const container = document.getElementById('seeker-history-list');
+        container.innerHTML = '';
+
+        const completed = window.GiGoodState.jobs.filter(j => j.status === 'completed' || j.status === 'cancelled');
+
+        if (completed.length === 0) {
+            container.innerHTML = `<p class="text-xs text-gray-400 text-center py-6">Không có giao dịch lịch sử trước đó.</p>`;
+            return;
+        }
+
+        completed.forEach(job => {
+            const isCompleted = job.status === 'completed';
+            const badge = isCompleted
+                ? `<span class="bg-teal-100 text-teal-800 text-[9px] font-bold px-2 py-0.5 rounded">ĐÃ GIẢI NGÂN</span>`
+                : `<span class="bg-gray-100 text-gray-500 text-[9px] font-bold px-2 py-0.5 rounded">ĐÃ HUỶ</span>`;
+
+            const payoutText = isCompleted
+                ? `<p class="text-sm font-extrabold text-brand-teal">-${job.budget.toLocaleString('vi-VN')} VND</p>`
+                : `<p class="text-sm font-bold text-gray-400">0 VND</p>`;
+
+            // Render both sides of ratings
+            let ratingMarkup = '';
+            if (isCompleted) {
+                const seekerEval = job.seekerRating 
+                    ? `<span class="text-amber-500 font-bold">Bạn đánh giá thợ: ${job.seekerRating}★</span>`
+                    : `<span class="text-gray-400">Chưa đánh giá thợ</span>`;
+                
+                const taskerEval = job.taskerRating
+                    ? `<span class="text-emerald-600 font-bold">Thợ đánh giá bạn: ${job.taskerRating}★</span>`
+                    : `<span class="text-gray-400">Thợ chưa đánh giá</span>`;
+                
+                ratingMarkup = `• <span class="space-x-2">${seekerEval} | ${taskerEval}</span>`;
+            }
+
+            const row = document.createElement('div');
+            row.className = "flex items-center justify-between p-4 border border-brand-stoneBorder rounded-xl bg-stone-50/50 text-xs";
+            row.innerHTML = `
+                <div class="space-y-1">
+                    <div class="flex items-center space-x-2">
+                        ${badge}
+                        <span class="text-gray-400">Giao dịch thành công</span>
+                    </div>
+                    <h4 class="font-bold text-gray-800">${job.title}</h4>
+                    <p class="text-[11px] text-gray-500">Người thực hiện: <strong class="text-gray-700">${job.taskerName || 'Không có'}</strong> ${ratingMarkup}</p>
+                </div>
+                <div class="text-right">
+                    ${payoutText}
+                    <p class="text-[10px] text-gray-400">${isCompleted ? 'Bảo lãnh Escrow' : 'Ký quỹ hoàn trả'}</p>
+                </div>
+            `;
+            container.appendChild(row);
+        });
+    }
+
+
+    // ==================== TASKER ACTIONS ====================
+    // Accept Jobs on Tasker Board
+    function acceptJobAsTasker(jobId) {
+        const job = window.GiGoodState.jobs.find(j => j.id === jobId);
+        if (job) {
+            job.status = 'assigned';
+            job.taskerName = 'Minh Quân T.';
+            job.chats = [
+                { sender: 'tasker', text: 'Chào chị Vy, em đã nhận làm việc vặt này của mình. Em chuẩn bị đồ đạc rồi qua liền đây ạ.', time: 'Bây giờ' }
+            ];
+
+            window.GiGoodState.activeChatId = job.id;
+            showToast('Nhận việc vặt thành công! Hãy chat trao đổi trực tiếp với khách hàng.', 'success');
+        }
+
+        renderGlobalBalances();
+        refreshAllDashboards();
+        
+        // Auto navigate to Active work tab
+        setTaskerSubTab('active');
+    }
+
+    // Tasker submits complete request
+    function reportJobCompleteAsTasker(jobId) {
+        const job = window.GiGoodState.jobs.find(j => j.id === jobId);
+        if (job) {
+            job.isCompletedReportedByTasker = true;
+            
+            // Push system status message
+            job.chats.push({
+                sender: 'tasker',
+                text: '🔔 EM ĐÃ HOÀN THÀNH XONG CÔNG VIỆC! Chị Vy kiểm tra lại rồi bấm nút xác nhận giải ngân tiền thù lao trên hệ thống giúp em nhé ạ. Em cảm ơn nhiều!',
+                time: 'Vừa xong'
+            });
+
+            showToast('Báo cáo hoàn thành công việc thành công! Hệ thống đã gửi tin nhắn giải ngân đến khách.', 'success');
+        }
+
+        refreshAllDashboards();
+    }
+
+    // Render tasker jobs Board & map pin locations
+    function renderTaskerAvailableJobs() {
+        const container = document.getElementById('tasker-available-jobs-list');
+        container.innerHTML = '';
+
+        const available = window.GiGoodState.jobs.filter(j => j.status === 'finding');
+
+        document.getElementById('tasker-available-jobs-count').innerText = `${available.length} việc đang tuyển`;
+
+        if (available.length === 0) {
+            container.innerHTML = `
+                <div class="text-center py-8 text-gray-400">
+                    <i class="fa-solid fa-map-location-dot text-3xl mb-2 block"></i>
+                    <p class="text-xs">Hiện tại chưa có công việc mới nào quanh khu vực của bạn.</p>
+                </div>
+            `;
+            return;
+        }
+
+        available.forEach(job => {
+            const card = document.createElement('div');
+            card.className = "border border-brand-stoneBorder hover:border-brand-teal/50 rounded-xl p-5 bg-white transition-all shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4";
+            card.innerHTML = `
+                <div class="space-y-1 flex-grow">
+                    <div class="flex items-center space-x-2">
+                        <span class="bg-brand-tealLight text-brand-teal text-[9px] font-extrabold px-2 py-0.5 rounded uppercase">Quét GPS gần bạn</span>
+                        <span class="text-xs text-gray-400">${job.timeTag}</span>
+                    </div>
+                    <h4 class="font-extrabold text-sm text-gray-800">${job.title}</h4>
+                    <p class="text-xs text-gray-500 leading-relaxed"><i class="fa-solid fa-location-dot text-brand-orange mr-1"></i> ${job.location}</p>
+                    <p class="text-xs text-gray-400 truncate max-w-lg mt-1">${job.description}</p>
+                </div>
+                <div class="flex-shrink-0 w-full md:w-auto flex items-center justify-between md:justify-end gap-3 border-t md:border-t-0 border-gray-100 pt-3 md:pt-0">
+                    <div class="text-left md:text-right">
+                        <p class="text-xs text-gray-400">Thù lao nhận</p>
+                        <p class="text-sm font-extrabold text-brand-teal">${job.budget.toLocaleString('vi-VN')} VND</p>
+                    </div>
+                    <button onclick="acceptJobAsTasker(${job.id})" class="px-5 py-2.5 bg-brand-teal hover:bg-brand-tealHover text-white text-xs font-bold rounded-lg shadow-sm transition-all">Nhận việc ngay</button>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    function renderTaskerMapPins() {
+        const pinContainer = document.getElementById('dynamic-map-markers');
+        pinContainer.innerHTML = '';
+
+        const available = window.GiGoodState.jobs.filter(j => j.status === 'finding');
+        available.forEach(job => {
+            const pin = document.createElement('div');
+            pin.className = "absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer z-10 hover:scale-110 transition-transform flex flex-col items-center";
+            pin.style.left = job.mapX || '50%';
+            pin.style.top = job.mapY || '50%';
+            pin.onclick = () => {
+                acceptJobAsTasker(job.id);
+            };
+            pin.innerHTML = `
+                <div class="bg-brand-orange text-white text-[8px] font-bold px-1.5 py-0.5 rounded shadow-md border border-white mb-1 whitespace-nowrap">${job.title.substring(0, 12)}...</div>
+                <div class="w-3.5 h-3.5 bg-brand-orange rounded-full border-2 border-white animate-pulse shadow-lg"></div>
+            `;
+            pinContainer.appendChild(pin);
+        });
+    }
+
+    // Render tasker current works tasks & Completed tasks for rating
+    function renderTaskerAssignedJobs() {
+        const container = document.getElementById('tasker-assigned-jobs-list');
+        container.innerHTML = '';
+
+        // Render both currently assigned and recently completed tasks (for rating)
+        const assigned = window.GiGoodState.jobs.filter(j => j.status === 'assigned' || j.status === 'completed');
+
+        document.getElementById('tasker-jobs-badge').innerText = window.GiGoodState.jobs.filter(j => j.status === 'assigned').length;
+
+        if (assigned.length === 0) {
+            container.innerHTML = `
+                <div class="text-center py-10 text-gray-400">
+                    <i class="fa-solid fa-person-running text-3xl mb-2 block"></i>
+                    <p class="text-xs">Bạn chưa có đơn việc nào được nhận làm.</p>
+                </div>
+            `;
+            return;
+        }
+
+        assigned.forEach(job => {
+            const isCompleted = job.status === 'completed';
+            
+            let statusBadge = '';
+            let actionBtn = '';
+
+            if (isCompleted) {
+                statusBadge = `<span class="bg-gray-100 text-gray-600 text-[10px] px-2 py-0.5 rounded font-extrabold uppercase">Đã hoàn thành</span>`;
+                
+                if (!job.taskerRating) {
+                    actionBtn = `<button onclick="openTaskerRatingModal(${job.id})" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg transition-all shadow-sm">Đánh giá khách hàng</button>`;
+                } else {
+                    actionBtn = `
+                        <div class="text-right text-xs">
+                            <span class="text-emerald-600 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>Đã đánh giá</span>
+                            <p class="text-[10px] text-gray-500 mt-0.5">Bạn đánh giá Seeker: <strong class="text-amber-500">${job.taskerRating}★</strong></p>
+                        </div>
+                    `;
+                }
+            } else {
+                statusBadge = `<span class="bg-brand-tealLight text-brand-teal text-[10px] px-2 py-0.5 rounded font-extrabold uppercase">Đang thực thi</span>`;
+                const reportBtn = job.isCompletedReportedByTasker
+                    ? `<button class="px-4 py-2 bg-stone-300 text-stone-600 text-xs font-bold rounded-lg cursor-not-allowed" disabled>Đã gửi báo cáo xong</button>`
+                    : `<button onclick="reportJobCompleteAsTasker(${job.id})" class="px-4 py-2 bg-brand-teal hover:bg-brand-tealHover text-white text-xs font-bold rounded-lg transition-all shadow-sm">Báo cáo hoàn thành</button>`;
+                
+                actionBtn = `
+                    <button onclick="launchDirectChat(${job.id}, 'tasker')" class="p-2.5 bg-brand-tealLight text-brand-teal rounded-xl hover:bg-brand-teal hover:text-white transition-all text-xs" title="Trò chuyện với khách"><i class="fa-solid fa-comment-dots"></i></button>
+                    ${reportBtn}
+                `;
+            }
+
+            const card = document.createElement('div');
+            card.className = `border border-brand-stoneBorder rounded-xl p-5 bg-white shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4 ${isCompleted ? 'opacity-85' : ''}`;
+            card.innerHTML = `
+                <div class="space-y-1.5 flex-grow">
+                    <div class="flex items-center space-x-2">
+                        ${statusBadge}
+                        <span class="text-xs text-gray-400">Bảo lãnh dòng tiền bởi GiGood</span>
+                    </div>
+                    <h4 class="font-extrabold text-sm text-gray-800">${job.title}</h4>
+                    <p class="text-xs text-gray-500"><i class="fa-solid fa-user-check text-brand-teal mr-1"></i> Khách hàng: <strong>${job.seekerName}</strong> • Thù lao: <strong class="text-brand-teal">${job.budget.toLocaleString('vi-VN')} VND</strong></p>
+                    <p class="text-xs text-gray-400 mt-1">${job.description}</p>
+                </div>
+                <div class="flex-shrink-0 w-full md:w-auto flex items-center justify-end gap-2 border-t md:border-t-0 border-gray-100 pt-3 md:pt-0">
+                    ${actionBtn}
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    // Tasker completes earnings history logs
+    function renderTaskerEarningsTable() {
+        const tbody = document.getElementById('tasker-earnings-table-body');
+        tbody.innerHTML = '';
+
+        const completedList = window.GiGoodState.jobs.filter(j => j.status === 'completed');
+
+        // Update stats
+        const totalEarnings = completedList.reduce((sum, j) => sum + (j.budget * 0.9), 0);
+        document.getElementById('tasker-stat-earnings').innerText = (totalEarnings + 2850000).toLocaleString('vi-VN') + ' VND';
+        document.getElementById('tasker-stat-count').innerText = `${completedList.length + 12} đơn việc`;
+
+        if (completedList.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="4" class="p-4 text-center text-gray-400 font-medium">Bạn chưa hoàn tất nhận thanh toán đơn nào gần đây.</td>
+                </tr>
+            `;
+            return;
+        }
+
+        completedList.forEach(job => {
+            const seekerRatingShow = job.seekerRating
+                ? `<span class="text-amber-500 font-bold ml-1">${job.seekerRating}★</span>`
+                : `<span class="text-gray-400 ml-1">Chưa đánh giá</span>`;
+
+            const row = document.createElement('tr');
+            row.className = "hover:bg-stone-50/50 transition-colors";
+            row.innerHTML = `
+                <td class="p-3 text-gray-500">Hôm nay</td>
+                <td class="p-3 font-bold text-gray-800">${job.title}</td>
+                <td class="p-3 text-gray-600">${job.seekerName} (Khách nhận xét: ${seekerRatingShow})</td>
+                <td class="p-3 text-right font-extrabold text-brand-teal">+${(job.budget * 0.9).toLocaleString('vi-VN')} đ</td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    // ==================== SHARED DUAL LIVE CHAT CHANNELS ====================
+    function launchDirectChat(jobId, role) {
+        window.GiGoodState.activeChatId = jobId;
+        
+        if (role === 'seeker') {
+            setSeekerSubTab('chat');
+        } else {
+            setTaskerSubTab('chat');
+        }
+    }
+
+    // Render Chat sidebar lists
+    function renderSeekerChatSidePanel() {
+        const sidebar = document.getElementById('seeker-chat-sidebar');
+        sidebar.innerHTML = '';
+
+        const assignedJobs = window.GiGoodState.jobs.filter(j => j.status === 'assigned');
+
+        assignedJobs.forEach(job => {
+            const isSelected = window.GiGoodState.activeChatId === job.id;
+            const bgClass = isSelected ? 'bg-brand-orangeLight/20 border-l-4 border-brand-orange' : 'hover:bg-stone-100';
+            
+            const lastMsg = job.chats.length > 0 ? job.chats[job.chats.length - 1].text : 'Bắt đầu cuộc hội thoại...';
+
+            const card = document.createElement('div');
+            card.onclick = () => {
+                window.GiGoodState.activeChatId = job.id;
+                refreshAllDashboards();
+            };
+            card.className = `p-3 flex items-center space-x-3 cursor-pointer transition-all border-b border-brand-stoneBorder ${bgClass}`;
+            card.innerHTML = `
+                <img class="w-8 h-8 rounded-full object-cover" src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=150" alt="">
+                <div class="flex-grow min-w-0">
+                    <div class="flex justify-between items-baseline">
+                        <h4 class="font-extrabold text-xs text-gray-800 truncate">${job.taskerName} (Thợ)</h4>
+                        <span class="text-[9px] text-gray-400">Vừa xong</span>
+                    </div>
+                    <p class="text-[10px] text-gray-500 truncate mt-0.5">${lastMsg}</p>
+                </div>
+            `;
+            sidebar.appendChild(card);
+        });
+    }
+
+    function renderTaskerChatSidePanel() {
+        const sidebar = document.getElementById('tasker-chat-sidebar');
+        sidebar.innerHTML = '';
+
+        const assignedJobs = window.GiGoodState.jobs.filter(j => j.status === 'assigned');
+
+        assignedJobs.forEach(job => {
+            const isSelected = window.GiGoodState.activeChatId === job.id;
+            const bgClass = isSelected ? 'bg-brand-tealLight border-l-4 border-brand-teal' : 'hover:bg-stone-100';
+
+            const lastMsg = job.chats.length > 0 ? job.chats[job.chats.length - 1].text : 'Bắt đầu cuộc hội thoại...';
+
+            const card = document.createElement('div');
+            card.onclick = () => {
+                window.GiGoodState.activeChatId = job.id;
+                refreshAllDashboards();
+            };
+            card.className = `p-3 flex items-center space-x-3 cursor-pointer transition-all border-b border-brand-stoneBorder ${bgClass}`;
+            card.innerHTML = `
+                <img class="w-8 h-8 rounded-full object-cover" src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=150" alt="">
+                <div class="flex-grow min-w-0">
+                    <div class="flex justify-between items-baseline">
+                        <h4 class="font-extrabold text-xs text-gray-800 truncate">${job.seekerName} (Khách)</h4>
+                        <span class="text-[9px] text-gray-400">Vừa xong</span>
+                    </div>
+                    <p class="text-[10px] text-gray-500 truncate mt-0.5">${lastMsg}</p>
+                </div>
+            `;
+            sidebar.appendChild(card);
+        });
+    }
+
+    // Render Chat conversation threads dynamically
+    function renderSeekerChatConversation() {
+        const chatId = window.GiGoodState.activeChatId;
+        const noneSelected = document.getElementById('seeker-chat-none-selected');
+        const activeBox = document.getElementById('seeker-chat-active-box');
+
+        if (!chatId) {
+            noneSelected.classList.remove('hidden');
+            activeBox.classList.add('hidden');
+            return;
+        }
+
+        const job = window.GiGoodState.jobs.find(j => j.id === chatId);
+        if (!job || job.status !== 'assigned') {
+            noneSelected.classList.remove('hidden');
+            activeBox.classList.add('hidden');
+            return;
+        }
+
+        noneSelected.classList.add('hidden');
+        activeBox.classList.remove('hidden');
+
+        document.getElementById('seeker-chat-header-name').innerText = job.taskerName;
+        document.getElementById('seeker-chat-job-tag').innerText = `Việc: ${job.title.substring(0, 15)}...`;
+
+        const thread = document.getElementById('seeker-chat-thread');
+        thread.innerHTML = '';
+
+        job.chats.forEach(msg => {
+            const isMe = msg.sender === 'seeker';
+            
+            const outerDiv = document.createElement('div');
+            if (isMe) {
+                outerDiv.className = 'flex items-start justify-end space-x-2.5 max-w-[85%] ml-auto text-xs';
+                outerDiv.innerHTML = `
+                    <div class="text-right">
+                        <div class="bg-brand-orange text-white p-3 rounded-2xl rounded-tr-none shadow-sm text-left leading-relaxed">
+                            ${msg.text}
+                        </div>
+                        <span class="text-[8px] text-gray-400 mt-1 inline-block">${msg.time} • Gửi từ bạn</span>
+                    </div>
+                `;
+            } else {
+                outerDiv.className = 'flex items-start space-x-2.5 max-w-[85%] text-xs';
+                outerDiv.innerHTML = `
+                    <img class="w-7 h-7 rounded-full object-cover mt-0.5 border" src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=150" alt="">
+                    <div>
+                        <div class="bg-white border border-brand-stoneBorder p-3 rounded-2xl rounded-tl-none shadow-sm text-gray-800 leading-relaxed">
+                            ${msg.text}
+                        </div>
+                        <span class="text-[8px] text-gray-400 mt-1 inline-block">${msg.time} • Gửi từ Thợ</span>
+                    </div>
+                `;
+            }
+            thread.appendChild(outerDiv);
+        });
+
+        // Scroll thread down
+        thread.scrollTop = thread.scrollHeight;
+    }
+
+    function renderTaskerChatConversation() {
+        const chatId = window.GiGoodState.activeChatId;
+        const noneSelected = document.getElementById('tasker-chat-none-selected');
+        const activeBox = document.getElementById('tasker-chat-active-box');
+
+        if (!chatId) {
+            noneSelected.classList.remove('hidden');
+            activeBox.classList.add('hidden');
+            return;
+        }
+
+        const job = window.GiGoodState.jobs.find(j => j.id === chatId);
+        if (!job || job.status !== 'assigned') {
+            noneSelected.classList.remove('hidden');
+            activeBox.classList.add('hidden');
+            return;
+        }
+
+        noneSelected.classList.add('hidden');
+        activeBox.classList.remove('hidden');
+
+        document.getElementById('tasker-chat-header-name').innerText = job.seekerName;
+        document.getElementById('tasker-chat-job-tag').innerText = `Việc: ${job.title.substring(0, 15)}...`;
+
+        const thread = document.getElementById('tasker-chat-thread');
+        thread.innerHTML = '';
+
+        job.chats.forEach(msg => {
+            const isMe = msg.sender === 'tasker';
+
+            const outerDiv = document.createElement('div');
+            if (isMe) {
+                outerDiv.className = 'flex items-start justify-end space-x-2.5 max-w-[85%] ml-auto text-xs';
+                outerDiv.innerHTML = `
+                    <div class="text-right">
+                        <div class="bg-brand-teal text-white p-3 rounded-2xl rounded-tr-none shadow-sm text-left leading-relaxed">
+                            ${msg.text}
+                        </div>
+                        <span class="text-[8px] text-gray-400 mt-1 inline-block">${msg.time} • Gửi từ bạn</span>
+                    </div>
+                `;
+            } else {
+                outerDiv.className = 'flex items-start space-x-2.5 max-w-[85%] text-xs';
+                outerDiv.innerHTML = `
+                    <img class="w-7 h-7 rounded-full object-cover mt-0.5 border" src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=150" alt="">
+                    <div>
+                        <div class="bg-white border border-brand-stoneBorder p-3 rounded-2xl rounded-tl-none shadow-sm text-gray-800 leading-relaxed">
+                            ${msg.text}
+                        </div>
+                        <span class="text-[8px] text-gray-400 mt-1 inline-block">${msg.time} • Gửi từ Khách</span>
+                    </div>
+                `;
+            }
+            thread.appendChild(outerDiv);
+        });
+
+        // Scroll thread down
+        thread.scrollTop = thread.scrollHeight;
+    }
+
+    // Process messaging submissions
+    function handleSendChatMessage(event, role) {
+        event.preventDefault();
+
+        const chatId = window.GiGoodState.activeChatId;
+        const job = window.GiGoodState.jobs.find(j => j.id === chatId);
+        if (!job) return;
+
+        let inputElement = null;
+        if (role === 'seeker') {
+            inputElement = document.getElementById('seeker-chat-input-field');
+        } else {
+            inputElement = document.getElementById('tasker-chat-input-field');
+        }
+
+        const text = inputElement.value.trim();
+        if (!text) return;
+
+        // Push new message
+        job.chats.push({
+            sender: role,
+            text: text,
+            time: 'Bây giờ'
+        });
+
+        inputElement.value = '';
+        refreshAllDashboards();
+
+        // Setup notification alerts simulation to make role switching feel alive
+        setTimeout(() => {
+            if (window.GiGoodState.currentUserRole !== role) {
+                if (role === 'seeker') {
+                    document.getElementById('tasker-chat-dot').classList.remove('hidden');
+                    showToast('Có tin nhắn mới từ Khách Vy trên kênh Thợ!');
+                } else {
+                    document.getElementById('seeker-chat-dot').classList.remove('hidden');
+                    showToast('Có tin nhắn mới từ Thợ Minh Quân trên kênh Khách!');
+                }
+            }
+        }, 1000);
+    }
+
+    // ==================== SHARED UTILITIES & TOAST ALERTS ====================
+    function showToast(message, type = 'info') {
+        const toast = document.getElementById('toast-box');
+        const toastMsg = document.getElementById('toast-message');
+        const toastIcon = document.getElementById('toast-icon');
+
+        toastMsg.innerText = message;
+
+        if (type === 'success') {
+            toastIcon.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-500"></i>';
+        } else if (type === 'error') {
+            toastIcon.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-500"></i>';
+        } else {
+            toastIcon.innerHTML = '<i class="fa-solid fa-circle-info text-brand-orange"></i>';
+        }
+
+        // Pop into view
+        toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
+
+        // Dismiss timeline
+        setTimeout(() => {
+            toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
+        }, 4000);
+    }
+</script>
+
+</body>
+</html>
